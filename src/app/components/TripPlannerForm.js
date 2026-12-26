@@ -445,31 +445,46 @@ export default function TripPlannerForm({
       const supabase = createClient();
 
       const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
+  data: { user },
+  error: authError,
+} = await supabase.auth.getUser();
 
-      if (authError) throw authError;
+// If no user is logged in, preserve trip details and redirect to login
+if (!user && authError?.name === "AuthSessionMissingError") {
+  const pendingTrip = {
+    origin,
+    destination,
+    budget,
+    duration,
+    travelType,
+    travelers,
+  };
 
-      // Save trip details and redirect to login if not authenticated
-      if (!user) {
-        const pendingTrip = {
-          origin,
-          destination,
-          budget,
-          duration,
-          travelType,
-          travelers,
-        };
+  sessionStorage.setItem(PENDING_TRIP_KEY, JSON.stringify(pendingTrip));
 
-        sessionStorage.setItem(PENDING_TRIP_KEY, JSON.stringify(pendingTrip));
+  window.location.href = `/login?next=${encodeURIComponent(PLANNER_REDIRECT)}`;
+  return;
+}
 
-        window.location.href = `/login?next=${encodeURIComponent(
-          PLANNER_REDIRECT
-        )}`;
+// Handle other authentication errors
+if (authError) throw authError;
 
-        return;
-      }
+// Fallback if no user exists
+if (!user) {
+  const pendingTrip = {
+    origin,
+    destination,
+    budget,
+    duration,
+    travelType,
+    travelers,
+  };
+
+  sessionStorage.setItem(PENDING_TRIP_KEY, JSON.stringify(pendingTrip));
+
+  window.location.href = `/login?next=${encodeURIComponent(PLANNER_REDIRECT)}`;
+  return;
+}
 
       // Generate itinerary for authenticated users
       const response = await fetch("/api/generate-trip", {
